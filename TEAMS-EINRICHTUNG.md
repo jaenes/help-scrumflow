@@ -82,6 +82,8 @@ python3 werkzeuge/teams-paket.py
 
 Erzeugt `teams/HeLP-ScrumFlow.zip` (beim ersten Mal wird eine feste Teams-App-ID in `config.json` gespeichert). Dann im **Teams Admin Center → Teams-Apps → Apps verwalten → Upload new app**. Optional unter **Setuprichtlinien** links anheften.
 
+Nach dem Hochladen die **App ID** aus dem Teams Admin Center (Detailseite der App) als `teams.katalogId` in `config.json` eintragen – Links in Benachrichtigungen brauchen sie.
+
 Bei Änderungen am Manifest `teams.version` erhöhen und das neue ZIP über die vorhandene App hochladen. Änderungen nur an der Webseite brauchen kein neues Paket.
 
 ## 5. So nutzen es die Lehrkräfte

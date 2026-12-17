@@ -105,6 +105,7 @@ async function teamsStart() {
     rolle: ctx.team?.userRole,                       // 0 = Besitzer:in, 1 = Mitglied, 2 = Gast
     kanal: ctx.channel?.displayName || '',
     kanalId: ctx.channel?.id || '',
+    katalogId: ctx.app?.appId?.toString?.() || '',
     kanalTyp: ctx.channel?.membershipType || '',      // Regular · Private · Shared
     unterseite: ctx.page?.subPageId || '',             // aus einem Link in einer Benachrichtigung
     spSeite: ctx.sharePointSite?.teamSitePath ? { host: ctx.sharePointSite.teamSiteDomain, pfad: ctx.sharePointSite.teamSitePath } : null,
@@ -734,7 +735,9 @@ P.benachrichtige = (projektId, empfaenger, art, text, aufgabeId = null) => {
   const ort = ortVon(p);
   const kontext = { subEntityId: linkZiel(p, aufgabeId) };
   if (p.kanalId) kontext.channelId = p.kanalId;
-  const webUrl = `https://teams.microsoft.com/l/entity/${c.teams.appId}/scrumflow?context=${encodeURIComponent(JSON.stringify(kontext))}`;
+  // Apps aus dem Schulkatalog verlinkt Teams über die Katalog-ID (Teams Admin Center), sonst über die Manifest-ID
+  const appId = P.teams.katalogId || c.teams.katalogId || c.teams.appId;
+  const webUrl = `https://teams.microsoft.com/l/entity/${appId}/scrumflow?context=${encodeURIComponent(JSON.stringify(kontext))}`;
   const kurz = text.length > 140 ? text.slice(0, 137) + '…' : text;
   parallel(ids, 3, userId => graph(`/teams/${ort.teamId}/sendActivityNotification`, { method: 'POST', body: JSON.stringify({
     topic: { source: 'text', value: p.name, webUrl },

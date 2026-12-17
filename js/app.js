@@ -1445,7 +1445,8 @@ function route() {
   else if (t[0] === 'konfig') seiteKonfig();
   else seiteProjekte();
 }
-window.addEventListener('hashchange', () => { route(); scrollTo(0, 0); });
+let gestartet = false;   // die Anmeldung ändert die Adresse – vorher nichts zeichnen
+window.addEventListener('hashchange', () => { if (!gestartet) return; route(); scrollTo(0, 0); });
 
 /* Regelmäßig neu laden, damit man sieht, was die anderen im Team ändern */
 function aktualisierenEinrichten() {
@@ -1476,6 +1477,7 @@ function aktualisierenEinrichten() {
     $('#extern')?.addEventListener('click', () => P.oeffneExtern(P.appUrl()));
     return;
   }
+  gestartet = true;
   const ziel = P.zielAusLink?.(); if (ziel) history.replaceState(null, '', ziel);   // aus einer Teams-Benachrichtigung
   route();
   if (P.hinweise.length) setTimeout(() => toast(P.hinweise[0]), 500);
