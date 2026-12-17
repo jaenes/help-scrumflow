@@ -245,13 +245,14 @@ async function projektDialog(projekt) {
   const darfLoeschen = !neu && (P.darfSteuern(projekt) || projekt.angelegtVon?.id === P.nutzer.id);
 
   const lehrkraefte = () => leute.filter(m => m.besitzer);
-  const schueler = () => leute.filter(m => !m.besitzer);
+  // Projektteam: alle Teammitglieder – erst Schüler:innen, dann Teambesitzer:innen (auch Lehrkräfte können mitmachen)
+  const kandidatenAlle = () => [...leute.filter(m => !m.besitzer), ...leute.filter(m => m.besitzer)];
   const zeichneMitglieder = (el) => {
     const suche = ($('#pd-suche', el)?.value || '').toLowerCase();
     const gewaehlt = new Set(p.mitglieder.map(m => m.id));
     $('#pd-chips', el).innerHTML = p.mitglieder.map(m => `<span class="chip">${avatar(m)}${esc(m.name)}<button type="button" data-raus="${esc(m.id)}" aria-label="${esc(m.name)} entfernen">×</button></span>`).join('') || '<span class="leise klein-text">Noch niemand im Projektteam.</span>';
-    const kandidaten = schueler().filter(m => !suche || m.name.toLowerCase().includes(suche));
-    $('#pd-personen', el).innerHTML = kandidaten.map(m => `<label><input type="checkbox" data-id="${esc(m.id)}" ${gewaehlt.has(m.id) ? 'checked' : ''}>${avatar(m)}<span>${esc(m.name)}</span></label>`).join('')
+    const kandidaten = kandidatenAlle().filter(m => !suche || m.name.toLowerCase().includes(suche));
+    $('#pd-personen', el).innerHTML = kandidaten.map(m => `<label><input type="checkbox" data-id="${esc(m.id)}" ${gewaehlt.has(m.id) ? 'checked' : ''}>${avatar(m)}<span>${esc(m.name)}${m.besitzer ? ' <small class="leise">· Teambesitzer:in</small>' : ''}</span></label>`).join('')
       || `<div class="leise klein-text" style="padding:8px">${leute.length ? 'Niemand gefunden.' : 'Die Teammitglieder konnten nicht geladen werden.'}</div>`;
   };
 
@@ -271,7 +272,7 @@ async function projektDialog(projekt) {
         <textarea id="pd-dod" rows="3">${esc((p.dod ?? P.DOD_VORSCHLAG).join('\n'))}</textarea></label>
       <label class="feld">Betreuende Lehrkraft <small>sieht das Projekt in ihrer Übersicht und darf mitarbeiten</small>
         <select id="pd-betreuung"><option value="">– noch keine –</option>${lehrkraefte().map(m => `<option value="${esc(m.id)}" ${p.betreuung?.id === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>
-      <div class="feld">Projektteam <small>Schüler:innen aus dem Klassenteam</small>
+      <div class="feld">Projektteam <small>Mitglieder des Klassenteams – auch Teambesitzer:innen</small>
         <div class="chips" id="pd-chips"></div>
         <input class="eingabe" id="pd-suche" placeholder="Namen suchen …" style="margin-bottom:6px">
         <div class="personen" id="pd-personen"></div></div>`,
