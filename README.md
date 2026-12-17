@@ -29,7 +29,7 @@ Die Betreuung wählen die Schüler:innen beim Anlegen aus den Teambesitzer:innen
 |---|---|
 | Lehrkraft-Passwort im Code | Lehrkraft = Teambesitzer:in (bzw. Lehrkräfte-Gruppe) |
 | Teammitglieder per E-Mail eintippen | Auswahl aus den Mitgliedern des Klassenteams |
-| „privates Projekt“ (vor Lehrkräften versteckt) | entfällt – stattdessen betreuende Lehrkraft |
+| „privates Projekt“ (nur in der App versteckt) | **privater Kanal**: echte Trennung über die eigene SharePoint-Seite des Kanals, nur Kanalmitglieder sehen das Projekt |
 | Daten bei Base44 | SharePoint-Listen des Klassenteams |
 | Dateien bei Base44 | Dateien-Bereich des Klassenteams, Ordner „ScrumFlow“ |
 | E-Mail-Erinnerungen | Teams-Gruppenchat mit vorbereitetem Text |

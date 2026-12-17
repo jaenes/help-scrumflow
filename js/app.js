@@ -228,6 +228,14 @@ function seiteProjekte() {
 }
 
 /* ---------------------------------------------------------------- Projekt anlegen / bearbeiten */
+/* Projekte in einem privaten Kanal sieht nur, wer Mitglied des Kanals ist */
+function privatHinweis(el, ortNr, leute) {
+  const o = P.ort(ortNr), box = $('#pd-privat', el); if (!box) return;
+  if (!o?.kanal?.privat) { box.innerHTML = ''; return; }
+  const lk = leute.filter(m => m.besitzer).length;
+  box.innerHTML = `<p class="hinweis" style="margin:0 0 12px">🔒 <b>Privater Kanal „${esc(o.kanal.name)}“:</b> Dieses Projekt sehen nur die Mitglieder des Kanals – auch Lehrkräfte und Admins nur, wenn sie im Kanal sind.
+    ${lk ? '' : '<br><b>Noch keine Lehrkraft im Kanal.</b> Fügt eure betreuende Lehrkraft dem Kanal hinzu, damit sie das Projekt sehen und abnehmen kann.'}</p>`;
+}
 async function projektDialog(projekt) {
   const neu = !projekt;
   const p = neu ? { name: '', kuerzel: '', userStory: '', farbe: Object.keys(FARBEN)[P.projekte().length % 6], mitglieder: [{ id: P.nutzer.id, name: P.nutzer.name, mail: P.nutzer.mail }], betreuung: null, _ort: 0 } : kopie(projekt);
@@ -251,6 +259,7 @@ async function projektDialog(projekt) {
     titel: neu ? 'Neues Projekt' : 'Projekt bearbeiten',
     inhalt: `
       ${neu && orte.length > 1 ? `<label class="feld">Klassenteam<select id="pd-ort">${orte.map(o => `<option value="${o.nr}">${esc(o.name)}</option>`).join('')}</select></label>` : ''}
+      <div id="pd-privat"></div>
       <label class="feld">Projektname<input id="pd-name" value="${esc(p.name)}" placeholder="z. B. Website für die Schülerfirma" autofocus></label>
       <div class="feld-reihe">
         <label class="feld">Kürzel <small>z. B. Stakeholder oder Lernsituation</small><input id="pd-kuerzel" value="${esc(p.kuerzel)}" maxlength="10" placeholder="WEB1" style="text-transform:uppercase"></label>
@@ -277,7 +286,8 @@ async function projektDialog(projekt) {
         zeichneMitglieder(el);
       });
       $('#pd-chips', el).addEventListener('click', e => { const id = e.target.dataset.raus; if (id) { p.mitglieder = p.mitglieder.filter(x => x.id !== id); zeichneMitglieder(el); } });
-      $('#pd-ort', el)?.addEventListener('change', async e => { p._ort = +e.target.value; leute = await P.mitglieder(p._ort); p.betreuung = null; zeichneMitglieder(el);
+      privatHinweis(el, p._ort, leute);
+      $('#pd-ort', el)?.addEventListener('change', async e => { p._ort = +e.target.value; leute = await P.mitglieder(p._ort); p.betreuung = null; zeichneMitglieder(el); privatHinweis(el, p._ort, leute);
         $('#pd-betreuung', el).innerHTML = '<option value="">– noch keine –</option>' + lehrkraefte().map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join(''); });
     },
   });
@@ -366,6 +376,7 @@ function seiteBoard(id) {
           ${avatare(p.mitglieder || [], 6)}<span>${(p.mitglieder || []).map(m => esc(m.name.split(' ')[0])).join(', ')}</span>
           ${p.betreuung ? `<span>· betreut von ${esc(p.betreuung.name)}</span>` : ''}</div></div></div>
       <div class="knopf-reihe">
+        ${P.ort(p._ort)?.kanal?.privat ? `<span class="pille rand" title="Nur Mitglieder des privaten Kanals „${esc(P.ort(p._ort).kanal.name)}“ sehen dieses Projekt">🔒 privat</span>` : ''}
         ${p.userStory ? '<button class="knopf klein" data-aktion="story">📖 <span class="nur-breit">User Story</span></button>' : ''}
         <a class="knopf klein" href="#/p/${encodeURIComponent(p.id)}/verlauf">🕑 <span class="nur-breit">Verlauf</span></a>
         ${darf ? '<button class="knopf klein" data-aktion="sprints">📅 <span class="nur-breit">Termine</span></button>' : ''}
@@ -1318,7 +1329,7 @@ function seiteVerwaltung() {
         <td class="klein-text">${P.aufgaben(p.id).length}</td><td class="klein-text">${p.angelegt ? fmt.datum(p.angelegt) : '–'}</td>
         <td class="klein-text">${P.letzteAktivitaet(p.id) ? fmt.wann(P.letzteAktivitaet(p.id)) : '–'}</td></tr>`).join('')}</tbody></table></div>`
       : '<div class="leer">Keine Projekte gefunden.</div>'}
-    <p class="leise klein-text" style="margin-top:12px">Du siehst die Projekte aus ${P.ansicht === 'team' ? 'diesem Klassenteam' : 'allen Klassenteams, in denen du Mitglied bist'}. Für andere Klassen musst du Mitglied des Teams sein.</p>`;
+    <p class="leise klein-text" style="margin-top:12px">Du siehst die Projekte aus ${P.ansicht === 'team' ? 'diesem Klassenteam' : 'allen Klassenteams, in denen du Mitglied bist'}. Für andere Klassen musst du Mitglied des Teams sein, für Projekte in privaten Kanälen Mitglied des Kanals – sonst bleiben sie auch dir verborgen.</p>`;
   $('#vw-suche').addEventListener('input', e => { zustand.vwSuche = e.target.value; const pos = e.target.selectionStart; seiteVerwaltung(); const f = $('#vw-suche'); f.focus(); f.setSelectionRange(pos, pos); });
   $('#vw-ruhe').addEventListener('change', e => { zustand.vwRuhe = +e.target.value; seiteVerwaltung(); });
   $('#vw-alle')?.addEventListener('change', e => { gezeigt.forEach(p => e.target.checked ? zustand.vwAuswahl.add(p.id) : zustand.vwAuswahl.delete(p.id)); seiteVerwaltung(); });

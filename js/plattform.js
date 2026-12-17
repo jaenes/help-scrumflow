@@ -8,7 +8,10 @@
              (Weg A: Wer im Team ist, kann die Projekte des Teams lesen;
              Teambesitzer:innen gelten als Lehrkräfte)
 
-   „Ort“ = ein Klassenteam mit seiner SharePoint-Seite und den vier Listen.
+   „Ort“ = ein Klassenteam mit seiner SharePoint-Seite und den vier Listen –
+   oder ein privater Kanal darin: Der hat eine eigene SharePoint-Seite, die
+   nur seine Mitglieder sehen (auch Teambesitzer:innen und Admins nicht, solange
+   sie nicht Mitglied des Kanals sind).
    In einer Team-Registerkarte gibt es genau einen Ort, in der persönlichen
    App alle Teams, in denen man Mitglied ist und in denen ScrumFlow läuft.
 
@@ -21,7 +24,7 @@
 const MSAL_URL = 'https://cdn.jsdelivr.net/npm/@azure/msal-browser@5.27.0/+esm';
 const TEAMS_URL = 'https://res.cdn.office.net/teams-js/2.56.0/js/MicrosoftTeams.min.js';
 const GRAPH = 'https://graph.microsoft.com/v1.0';
-const SCOPES = ['User.Read', 'Sites.ReadWrite.All', 'GroupMember.Read.All', 'Team.ReadBasic.All'];
+const SCOPES = ['User.Read', 'Sites.ReadWrite.All', 'GroupMember.Read.All', 'Team.ReadBasic.All', 'Channel.ReadBasic.All', 'ChannelMember.Read.All'];
 const SCOPES_LISTEN = ['Sites.Manage.All'];
 const SCOPE_AKTIVITAET = 'TeamsActivity.Send';   // nur wenn config.benachrichtigungen = true (Admin-Zustimmung nötig)
 const LISTEN = { projekte: 'ScrumFlow Projekte', aufgaben: 'ScrumFlow Aufgaben', kommentare: 'ScrumFlow Kommentare', verlauf: 'ScrumFlow Verlauf' };
@@ -102,6 +105,7 @@ async function teamsStart() {
     rolle: ctx.team?.userRole,                       // 0 = Besitzer:in, 1 = Mitglied, 2 = Gast
     kanal: ctx.channel?.displayName || '',
     kanalId: ctx.channel?.id || '',
+    kanalTyp: ctx.channel?.membershipType || '',      // Regular · Private · Shared
     unterseite: ctx.page?.subPageId || '',             // aus einem Link in einer Benachrichtigung
     spSeite: ctx.sharePointSite?.teamSitePath ? { host: ctx.sharePointSite.teamSiteDomain, pfad: ctx.sharePointSite.teamSitePath } : null,
     theme: ctx.app?.theme || 'default',
@@ -329,7 +333,26 @@ async function legeListenAn(siteId, ids, meldung) {
     ids[k] = l.id;
   }
 }
-async function mitgliederLaden(teamId) {
+const istPrivat = typ => /private|shared/i.test(typ || '');
+/* SharePoint-Seite eines privaten (oder geteilten) Kanals */
+async function kanalSeite(teamId, kanalId) {
+  const f = await graph(`/teams/${teamId}/channels/${encodeURIComponent(kanalId)}/filesFolder?$select=parentReference,sharepointIds`);
+  if (f.parentReference?.siteId) return f.parentReference.siteId;
+  const u = new URL(f.sharepointIds.siteUrl);
+  return (await graph(`/sites/${u.hostname}:${u.pathname}?$select=id`)).id;
+}
+/* Mitglieder eines Orts: im privaten Kanal nur die Kanalmitglieder – Lehrkraft ist, wer das Klassenteam besitzt */
+async function mitgliederLaden(ort) {
+  const teamId = typeof ort === 'string' ? ort : ort.teamId, kanal = typeof ort === 'object' ? ort.kanal : null;
+  if (kanal?.privat) {
+    const [km, besitzer] = await Promise.all([
+      alleSeiten(`/teams/${teamId}/channels/${encodeURIComponent(kanal.id)}/members`),
+      alleSeiten(`/groups/${teamId}/owners/microsoft.graph.user?$select=id&$top=999`),
+    ]);
+    const b = new Set(besitzer.map(o => o.id));
+    return km.filter(m => m.userId).map(m => ({ id: m.userId, name: m.displayName || m.email || '?', mail: (m.email || '').toLowerCase(), besitzer: b.has(m.userId) }))
+      .sort((x, y) => (y.besitzer - x.besitzer) || x.name.localeCompare(y.name, 'de'));
+  }
   const [mitglieder, besitzer] = await Promise.all([
     alleSeiten(`/groups/${teamId}/members/microsoft.graph.user?$select=id,displayName,mail,userPrincipalName&$top=999`),
     alleSeiten(`/groups/${teamId}/owners/microsoft.graph.user?$select=id&$top=999`),
@@ -342,17 +365,23 @@ async function mitgliederLaden(teamId) {
 }
 
 async function teamLaden(meldung) {
-  const t = P.teams;
-  const s = t.spSeite ? await graph(`/sites/${t.spSeite.host}:${t.spSeite.pfad}?$select=id`) : await graph(`/groups/${t.teamId}/sites/root?$select=id`);
+  const t = P.teams, privat = istPrivat(t.kanalTyp) && t.kanalId;
+  let s;
+  if (privat) {
+    try { s = { id: await kanalSeite(t.teamId, t.kanalId) }; }
+    catch (e) { if (!t.spSeite) throw new Fehler('Die SharePoint-Seite dieses privaten Kanals ist nicht erreichbar. (' + e.message + ')'); }
+  }
+  if (!s) s = t.spSeite ? await graph(`/sites/${t.spSeite.host}:${t.spSeite.pfad}?$select=id`) : await graph(`/groups/${t.teamId}/sites/root?$select=id`);
   const ids = await listenIds(s.id);
   if (Object.values(ids).some(v => !v)) {
     try { await legeListenAn(s.id, ids, meldung); }
     catch (e) { throw new Fehler('ScrumFlow konnte die Listen in diesem Team nicht anlegen. Eine Teambesitzerin oder ein Teambesitzer sollte ScrumFlow einmal öffnen. (' + e.message + ')'); }
   }
+  const kanal = privat ? { id: t.kanalId, name: t.kanal, privat: true } : null;
   let mitglieder = [];
-  try { mitglieder = await mitgliederLaden(t.teamId); }
-  catch (e) { console.warn(e); P.hinweise.push('Die Teammitglieder konnten nicht geladen werden (Berechtigung GroupMember.Read.All?).'); }
-  daten.orte = [{ nr: 0, name: t.team, teamId: t.teamId, site: s.id, listen: ids, mitglieder }];
+  try { mitglieder = await mitgliederLaden({ teamId: t.teamId, kanal }); }
+  catch (e) { console.warn(e); P.hinweise.push(privat ? 'Die Mitglieder des privaten Kanals konnten nicht geladen werden (Berechtigung ChannelMember.Read.All?).' : 'Die Teammitglieder konnten nicht geladen werden (Berechtigung GroupMember.Read.All?).'); }
+  daten.orte = [{ nr: 0, name: privat ? `${t.team} · 🔒 ${t.kanal}` : t.team, teamId: t.teamId, kanal, site: s.id, listen: ids, mitglieder }];
   const ich = mitglieder.find(m => m.id === P.nutzer.id);
   P.lehrkraft = !!(ich?.besitzer || (!mitglieder.length && t.rolle === 0) || P.lehrkraftGruppe);
   await ortLaden(daten.orte[0]);
@@ -363,16 +392,24 @@ async function alleTeamsLaden(meldung) {
   try { teams = await alleSeiten('/me/joinedTeams?$select=id,displayName'); }
   catch (e) { console.warn(e); P.hinweise.push('Deine Teams konnten nicht geladen werden (Berechtigung Team.ReadBasic.All?).'); }
   meldung(`Suche ScrumFlow in ${teams.length} Teams …`);
+  const mitListen = async (siteId, ort) => {
+    const ids = await listenIds(siteId);
+    if (!ids.projekte) return null;
+    if (!ids.verlauf) { try { await legeListenAn(siteId, ids, () => {}); } catch { /* nur lesen */ } }
+    return { ...ort, site: siteId, listen: ids, mitglieder: null };
+  };
   const orte = await parallel(teams, 6, async (team) => {
-    try {
-      const s = await graph(`/groups/${team.id}/sites/root?$select=id`);
-      const ids = await listenIds(s.id);
-      if (!ids.projekte) return null;
-      if (!ids.verlauf) { try { await legeListenAn(s.id, ids, () => {}); } catch { /* nur lesen */ } }
-      return { name: team.displayName, teamId: team.id, site: s.id, listen: ids, mitglieder: null };
-    } catch { return null; }
+    const gefunden = [];
+    try { const s = await graph(`/groups/${team.id}/sites/root?$select=id`); gefunden.push(await mitListen(s.id, { name: team.displayName, teamId: team.id, kanal: null })); } catch { /* kein Zugriff */ }
+    // private Kanäle, in denen man Mitglied ist (nur die liefert Graph)
+    let kanaele = [];
+    try { kanaele = (await alleSeiten(`/teams/${team.id}/channels?$select=id,displayName,membershipType`)).filter(k => istPrivat(k.membershipType)); } catch { /* Berechtigung fehlt */ }
+    for (const k of kanaele) {
+      try { gefunden.push(await mitListen(await kanalSeite(team.id, k.id), { name: `${team.displayName} · 🔒 ${k.displayName}`, teamId: team.id, kanal: { id: k.id, name: k.displayName, privat: true } })); } catch { /* kein Zugriff */ }
+    }
+    return gefunden;
   });
-  daten.orte = orte.filter(Boolean).map((o, nr) => ({ ...o, nr }));
+  daten.orte = orte.flat().filter(Boolean).map((o, nr) => ({ ...o, nr }));
   P.lehrkraft = !!P.lehrkraftGruppe;
   await parallel(daten.orte, 6, ortLaden);
 }
@@ -437,7 +474,7 @@ P.mitglieder = async (ortNr = 0) => {
   const ort = daten.orte[ortNr];
   if (!ort) return [];
   if (!ort.mitglieder && P.modus === 'm365') {
-    try { ort.mitglieder = await mitgliederLaden(ort.teamId); } catch (e) { console.warn(e); ort.mitglieder = []; }
+    try { ort.mitglieder = await mitgliederLaden(ort); } catch (e) { console.warn(e); ort.mitglieder = []; }
   }
   return ort.mitglieder || [];
 };
@@ -477,7 +514,7 @@ function zusammenfuehren(basis, meins, deren) {
   return { ergebnis, konflikte };
 }
 P._zusammenfuehren = zusammenfuehren;
-P._test = { daten, items, ortLaden: o => ortLaden(o), setzeGraph: f => { graphErsatz = f; P.modus = 'm365'; } };
+P._test = { daten, items, ortLaden: o => ortLaden(o), teamLaden: m => teamLaden(m || (() => {})), alleTeamsLaden: m => alleTeamsLaden(m || (() => {})), setzeGraph: f => { graphErsatz = f; P.modus = 'm365'; } };
 P.beiKonflikt = async () => true;   // die Oberfläche ersetzt das durch einen Dialog: true = meine Version, false = die andere
 
 async function spItemLesen(liste, obj) {
@@ -532,7 +569,7 @@ async function spLoeschen(liste, obj) {
 
 P.speichereProjekt = async (p) => {
   const neu = !p.id;
-  if (P.ansicht === 'team' && P.teams.kanalId && !p.kanalId) p.kanalId = P.teams.kanalId;
+  if (!p.kanalId) p.kanalId = daten.orte[p._ort ?? 0]?.kanal?.id || (P.ansicht === 'team' ? P.teams.kanalId : '') || undefined;
   if (neu) Object.assign(p, { angelegt: new Date().toISOString(), angelegtVon: { id: P.nutzer.id, name: P.nutzer.name }, _ort: p._ort ?? 0, sprintAktuell: p.sprintAktuell || 1, retros: p.retros || [], sprints: p.sprints || [] });
   if (P.modus === 'demo') {
     if (neu) { p.id = 'p-' + neueId(); daten.projekte.push(p); }
@@ -681,7 +718,8 @@ P.loescheProjektDateien = async (projektId) => {
 P.benachrichtigungen = [];          // Demo: Protokoll zum Ausprobieren
 P.beiBenachrichtigung = null;       // Demo: Oberfläche zeigt einen Hinweis
 let aktivitaetAus = false;
-const linkZiel = (p, aufgabeId) => [daten.orte[p._ort]?.teamId, items[p.id]?.item, aufgabeId && items[aufgabeId]?.item].filter(Boolean).join('~');
+const ortSchluessel = o => o ? (o.kanal?.id || o.teamId) : '';
+const linkZiel = (p, aufgabeId) => [ortSchluessel(daten.orte[p._ort]), items[p.id]?.item, aufgabeId && items[aufgabeId]?.item].filter(Boolean).join('~');
 P.benachrichtige = (projektId, empfaenger, art, text, aufgabeId = null) => {
   const p = P.projekt(projektId); if (!p) return;
   const ids = [...new Set((empfaenger || []).filter(e => e?.id && e.id !== P.nutzer.id).map(e => e.id))];
@@ -712,8 +750,8 @@ P.benachrichtige = (projektId, empfaenger, art, text, aufgabeId = null) => {
 /* Link aus einer Benachrichtigung → Adresse in der App */
 P.zielAusLink = () => {
   const roh = P.teams.unterseite; if (!roh) return null;
-  const [teamId, pItem, aItem] = roh.split('~');
-  const ort = daten.orte.find(o => o.teamId === teamId); if (!ort) return null;
+  const [schluessel, pItem, aItem] = roh.split('~');
+  const ort = daten.orte.find(o => ortSchluessel(o) === schluessel); if (!ort) return null;
   const p = daten.projekte.find(x => x._ort === ort.nr && String(items[x.id]?.item) === pItem); if (!p) return null;
   const a = aItem && daten.aufgaben.find(x => x._ort === ort.nr && String(items[x.id]?.item) === aItem);
   return '#/p/' + encodeURIComponent(p.id) + (a ? '/a/' + encodeURIComponent(a.id) : '');

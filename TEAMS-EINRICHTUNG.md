@@ -48,6 +48,8 @@ Eigene Registrierung (empfohlen) – oder die der Methodenbox erweitern, wenn be
    | `Sites.Manage.All` | die vier Listen beim ersten Öffnen im Team anlegen |
    | `GroupMember.Read.All` | Teammitglieder und Teambesitzer:innen (Auswahl von Projektteam und Betreuung, Lehrkraft-Rolle) |
    | `Team.ReadBasic.All` | persönliche App: in welchen Teams man ist |
+   | `Channel.ReadBasic.All` | persönliche App: private Kanäle finden, in denen man Mitglied ist |
+   | `ChannelMember.Read.All` | im privaten Kanal: nur dessen Mitglieder zur Auswahl anbieten |
    | `TeamsActivity.Send` | Benachrichtigungen im Teams-Aktivitätsfeed (optional, siehe unten) |
 
    Alle Berechtigungen sind delegiert: ScrumFlow kann nie mehr als die angemeldete Person.
@@ -92,6 +94,16 @@ Bei Änderungen am Manifest `teams.version` erhöhen und das neue ZIP über die 
    Ampel rot: Sprint abgelaufen und nicht abgeschlossen, offenes Hindernis oder über 7 Tage keine Aktivität. Gelb: kein Sprint/Sprintziel, Abnahme wartet, 3–7 Tage ruhig oder mehr als die halbe Sprintzeit um und unter 25 % erledigt.
 5. In der persönlichen App sehen Lehrkräfte alle betreuten Projekte aus allen Klassenteams.
 
+## Private Projekte: ScrumFlow im privaten Kanal
+
+Soll ein Projekt nur für die Gruppe sichtbar sein, legt die Gruppe (oder die Lehrkraft) im Klassenteam einen **privaten Kanal** an und fügt dort ScrumFlow als Registerkarte hinzu.
+
+- Ein privater Kanal hat eine eigene SharePoint-Seite. ScrumFlow legt seine Listen dort an. Projekte darin sehen **nur die Mitglieder des Kanals** – Teambesitzer:innen, andere Lehrkräfte und Scrum-Admins nicht, solange sie nicht Mitglied des Kanals sind.
+- Projektteam und Betreuung werden nur aus den Kanalmitgliedern ausgewählt. Als Lehrkraft gilt weiterhin, wer das Klassenteam besitzt. Ist noch keine Lehrkraft im Kanal, weist ScrumFlow beim Anlegen darauf hin.
+- In der persönlichen App erscheint der Kanal als eigener Ort („BG 12b · 🔒 Gruppe 3“), im Board steht „🔒 privat“.
+- Wer eine betreute Gruppe im privaten Kanal begleiten will, muss Mitglied des Kanals sein – dann erscheint das Projekt auch in der Lehrkraft-Ansicht der persönlichen App und in der Ampel.
+- Ob Schüler:innen selbst private Kanäle anlegen dürfen, stellen Teambesitzer:innen in den Teameinstellungen ein (*Mitgliederberechtigungen*).
+
 ## 6. Benachrichtigungen im Aktivitätsfeed
 
 Mit `benachrichtigungen: true` meldet ScrumFlow im Teams-Aktivitätsfeed (🔔):
@@ -125,7 +137,6 @@ Zur Sicherheit muss man „LÖSCHEN“ eintippen. Empfehlung: zum Schuljahresend
 ## Bekannte Grenzen und offene Punkte
 
 - **Noch nicht im echten Mandanten getestet.** Der Demo-Modus ist geprüft (Board, Ziehen, Sprint Planning, Poker, Stand-up, Review, Retro, Ampel, Verwaltung, Benachrichtigungen als Hinweis, Handy). Die Konflikterkennung ist mit nachgebauten SharePoint-Antworten getestet. Die Graph-Aufrufe folgen der Methodenbox, sind aber neu – zuerst in einem Test-Team ausprobieren.
-- **Private Kanäle:** ScrumFlow nimmt die SharePoint-Seite, die Teams für die Registerkarte meldet. In privaten Kanälen sollte das die Seite des Kanals sein – testen. Die Personenauswahl zeigt aber die Mitglieder des ganzen Teams.
 - **Benachrichtigungen** entstehen, wenn jemand in ScrumFlow etwas tut. Zeitgesteuerte Meldungen („Sprint endet morgen“) bräuchten einen Server; dafür gibt es „Erinnern“ im Board (Teams-Gruppenchat mit vorbereitetem Text).
 - **Aktualisierung:** Änderungen anderer erscheinen nach spätestens 30 Sekunden (oder beim Zurückkehren zur Registerkarte).
 - **Gleichzeitiges Bearbeiten:** ScrumFlow speichert Projekte und Aufgaben mit SharePoint-Versionsprüfung (ETag). Hat jemand anderes inzwischen gespeichert, werden die Änderungen Feld für Feld zusammengeführt. Nur wenn beide dasselbe Feld geändert haben (z. B. beide den Status), fragt ScrumFlow, welche Fassung gelten soll.
