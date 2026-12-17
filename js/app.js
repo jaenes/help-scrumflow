@@ -533,7 +533,9 @@ async function aufgabeDialog(p, aufgabe, startStatus = 'backlog') {
       <div class="feld-reihe">
         <label class="feld">Status<select id="ad-status" ${dis}>${STATUS.map(s => `<option value="${s.id}" ${a.status === s.id ? 'selected' : ''}>${s.name}</option>`).join('')}</select></label>
         <label class="feld">Priorität<select id="ad-prio" ${dis}>${Object.entries(PRIO).map(([k, v]) => `<option value="${k}" ${a.prio === k ? 'selected' : ''}>${v.name}</option>`).join('')}</select></label>
-        <label class="feld">Story Points${!neu && darf ? ' <button type="button" class="knopf geist klein" id="ad-poker" style="align-self:flex-start;padding:0 4px" title="Gemeinsam schätzen">🃏 Poker</button>' : ''}<input id="ad-punkte" type="number" min="0" step="1" inputmode="numeric" value="${a.punkte ?? ''}" placeholder="z. B. 3" ${dis}></label>
+        <label class="feld">Story Points${!neu && darf ? (a.status === 'backlog'
+          ? ' <button type="button" class="knopf geist klein" id="ad-poker" style="align-self:flex-start;padding:0 4px" title="Gemeinsam schätzen">🃏 Poker</button>'
+          : ' <button type="button" class="knopf geist klein" disabled style="align-self:flex-start;padding:0 4px" title="Geschätzt wird im Product Backlog – vor dem Sprint Planning">🃏 Poker</button>') : ''}<input id="ad-punkte" type="number" min="0" step="1" inputmode="numeric" value="${a.punkte ?? ''}" placeholder="z. B. 3" ${dis}></label>
         <label class="feld">Sprint<select id="ad-sprint" ${dis}><option value="">– keiner –</option>${[...sprints, naechster].map(n => `<option value="${n}" ${a.sprint === n ? 'selected' : ''}>Sprint ${n}${n === (p.sprintAktuell || 1) ? ' (aktuell)' : ''}</option>`).join('')}</select></label>
       </div>
       <label class="feld">Zuständig<select id="ad-wer" ${dis}><option value="">– niemand –</option>${(p.mitglieder || []).map(m => `<option value="${esc(m.id)}" ${a.zustaendig?.id === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}

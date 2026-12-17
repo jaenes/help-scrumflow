@@ -37,7 +37,7 @@ Die Betreuung wählen die Schüler:innen beim Anlegen aus den Teambesitzer:innen
 | – | Burndown im Sprint Review, „Das hattet ihr euch vorgenommen“ aus der letzten Retro |
 | Drag & Drop nur mit Maus | auch auf dem Tablet/Handy (gedrückt halten, dann ziehen) |
 | – | **Sprint Planning**: Sprintziel, Product Owner, Scrum Master (Vorschlag rotiert), Aufgaben aus dem Backlog mit Story-Point-Summe |
-| – | **Planning Poker** im Aufgabenfenster: verdeckt wählen, aufdecken, Ausreißer erklären |
+| – | **Planning Poker** im Aufgabenfenster (nur für Aufgaben im Product Backlog): verdeckt wählen, aufdecken, Ausreißer erklären |
 | – | **Stand-up** (geschafft / als Nächstes / Hindernis), offene Hindernisse oben im Board und bei der Lehrkraft |
 | – | **Definition of Done** pro Projekt, Checkliste beim Verschieben nach „Erledigt“ |
 | – | **Abnahme**: Lehrkraft nimmt Aufgaben aus „Review“ ab oder gibt sie mit Hinweis zurück |
