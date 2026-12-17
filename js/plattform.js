@@ -345,14 +345,20 @@ async function kanalSeite(teamId, kanalId) {
 /* Mitglieder eines Orts: im privaten Kanal nur die Kanalmitglieder – Lehrkraft ist, wer das Klassenteam besitzt */
 async function mitgliederLaden(ort) {
   const teamId = typeof ort === 'string' ? ort : ort.teamId, kanal = typeof ort === 'object' ? ort.kanal : null;
-  if (kanal?.privat) {
-    const [km, besitzer] = await Promise.all([
-      alleSeiten(`/teams/${teamId}/channels/${encodeURIComponent(kanal.id)}/members`),
-      alleSeiten(`/groups/${teamId}/owners/microsoft.graph.user?$select=id&$top=999`),
-    ]);
-    const b = new Set(besitzer.map(o => o.id));
-    return km.filter(m => m.userId).map(m => ({ id: m.userId, name: m.displayName || m.email || '?', mail: (m.email || '').toLowerCase(), besitzer: b.has(m.userId) }))
-      .sort((x, y) => (y.besitzer - x.besitzer) || x.name.localeCompare(y.name, 'de'));
+  // Kanalmitglieder bringen Name und Mail mit. /groups/…/members liefert mit GroupMember.Read.All nur IDs.
+  // Ohne privaten Kanal: Mitglieder des Hauptkanals = alle Teammitglieder.
+  let kanalId = kanal?.privat ? kanal.id : null;
+  if (!kanalId) { try { kanalId = (await graph(`/teams/${teamId}/primaryChannel?$select=id`)).id; } catch (e) { console.warn('Hauptkanal', e); } }
+  if (kanalId) {
+    try {
+      const [km, besitzer] = await Promise.all([
+        alleSeiten(`/teams/${teamId}/channels/${encodeURIComponent(kanalId)}/members`),
+        alleSeiten(`/groups/${teamId}/owners/microsoft.graph.user?$select=id&$top=999`),
+      ]);
+      const b = new Set(besitzer.map(o => o.id));
+      return km.filter(m => m.userId).map(m => ({ id: m.userId, name: m.displayName || m.email || '?', mail: (m.email || '').toLowerCase(), besitzer: b.has(m.userId) || (m.roles || []).includes('owner') && !kanal?.privat }))
+        .sort((x, y) => (y.besitzer - x.besitzer) || x.name.localeCompare(y.name, 'de'));
+    } catch (e) { if (kanal?.privat) throw e; console.warn('Kanalmitglieder', e); }
   }
   const [mitglieder, besitzer] = await Promise.all([
     alleSeiten(`/groups/${teamId}/members/microsoft.graph.user?$select=id,displayName,mail,userPrincipalName&$top=999`),
@@ -515,7 +521,7 @@ function zusammenfuehren(basis, meins, deren) {
   return { ergebnis, konflikte };
 }
 P._zusammenfuehren = zusammenfuehren;
-P._test = { daten, items, ortLaden: o => ortLaden(o), teamLaden: m => teamLaden(m || (() => {})), alleTeamsLaden: m => alleTeamsLaden(m || (() => {})), setzeGraph: f => { graphErsatz = f; P.modus = 'm365'; } };
+P._test = { daten, items, mitgliederLaden, ortLaden: o => ortLaden(o), teamLaden: m => teamLaden(m || (() => {})), alleTeamsLaden: m => alleTeamsLaden(m || (() => {})), setzeGraph: f => { graphErsatz = f; P.modus = 'm365'; } };
 P.beiKonflikt = async () => true;   // die Oberfläche ersetzt das durch einen Dialog: true = meine Version, false = die andere
 
 async function spItemLesen(liste, obj) {
