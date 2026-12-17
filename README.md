@@ -43,6 +43,7 @@ Die Betreuung wählen die Schüler:innen beim Anlegen aus den Teambesitzer:innen
 | – | **Abnahme**: Lehrkraft nimmt Aufgaben aus „Review“ ab oder gibt sie mit Hinweis zurück |
 | Lehrkraft-Karten | **Ampel-Übersicht** (Problemfälle oben), **Verlauf** mit Beiträgen pro Person, **Bericht** als PDF/CSV |
 | E-Mail bei Kommentaren | **Teams-Aktivitätsfeed**: Abnahme, Rückmeldung, Hindernis, Nachricht, Zuweisung, Kommentar, Sprintende |
+| Sprint-Timer | zusätzlich **Projektzeitraum** (Start/Abgabe) durch die Lehrkraft, für mehrere Gruppen auf einmal, sperrbar, mit Zeitleiste und Restzeit |
 | – | **Gleichzeitiges Bearbeiten** ohne Datenverlust (ETag-Prüfung, Zusammenführen pro Feld, Rückfrage bei echtem Konflikt) |
 | – | **Verwaltung** für Scrum-Admins: Projekte abschließen, Bericht sichern, Daten löschen |
 
@@ -73,4 +74,4 @@ Im Speicher tragen Projekte und Aufgaben zusätzlich `_v` (SharePoint-ETag) und 
 
 Verlauf (`ScrumFlow Verlauf`, `ProjektId` + `Art` + `Daten`): `standup {sprint, gemacht, naechstes, hindernis, geloest}`, `ereignis {text, aufgabeId}`, `poker {aufgabeId, runde, wert}` – Autor:in und Zeit aus SharePoint. Ein Eintrag pro Vorgang, damit gleichzeitiges Arbeiten nichts überschreibt.
 
-Projekt zusätzlich: `dod[]`, `sprints[].ziel/po/sm`, `kanalId` (für Links in Benachrichtigungen). Aufgabe zusätzlich: `abgenommen {von, datum}`, `poker {runde, aufgedeckt}`.
+Projekt zusätzlich: `dod[]`, `sprints[].ziel/po/sm`, `zeitraum {start, ende, von}`, `termineFest`, `kanalId` (für Links in Benachrichtigungen). Aufgabe zusätzlich: `abgenommen {von, datum}`, `poker {runde, aufgedeckt}`.

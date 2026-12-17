@@ -199,6 +199,7 @@ function projektKarte(p, nurLesen = false) {
       ${p.userStory ? `<div class="story">${esc(p.userStory)}</div>` : ''}
       <div><div class="balken gruen" title="${s.erledigt} von ${s.gesamt} Aufgaben erledigt"><span style="width:${anteil}%"></span></div>
         <div class="leise klein-text" style="margin-top:4px">${s.erledigt} von ${s.gesamt} Aufgaben erledigt</div></div>
+      ${p.zeitraum?.ende ? `<div class="klein-text" style="${Date.now() > new Date(p.zeitraum.ende) ? 'color:var(--rot)' : ''}">📅 Abgabe ${fmt.datum(p.zeitraum.ende)}${Date.now() < new Date(p.zeitraum.ende) ? ` · noch ${restText(new Date(p.zeitraum.ende) - Date.now())}` : ''}</div>` : ''}
       <div class="fuss-zeile">${avatare(p.mitglieder || [])}<span>${p.betreuung ? `betreut von ${esc(p.betreuung.name)}` : 'ohne Betreuung'}</span></div>
     </div></a>`;
 }
@@ -367,12 +368,13 @@ function seiteBoard(id) {
       <div class="knopf-reihe">
         ${p.userStory ? '<button class="knopf klein" data-aktion="story">📖 <span class="nur-breit">User Story</span></button>' : ''}
         <a class="knopf klein" href="#/p/${encodeURIComponent(p.id)}/verlauf">🕑 <span class="nur-breit">Verlauf</span></a>
-        ${darf ? '<button class="knopf klein" data-aktion="sprints">📅 <span class="nur-breit">Sprints planen</span></button>' : ''}
+        ${darf ? '<button class="knopf klein" data-aktion="sprints">📅 <span class="nur-breit">Termine</span></button>' : ''}
         ${darf ? '<button class="knopf klein" data-aktion="einstellungen">⚙︎ <span class="nur-breit">Einstellungen</span></button>' : ''}
         ${darf ? '<button class="knopf primaer klein" data-aktion="neu">＋ Aufgabe</button>' : ''}</div></div>
     ${!darf ? `<div class="hinweis" style="margin-bottom:14px">Du siehst dieses Board nur zum Lesen – du bist nicht in diesem Projektteam.</div>` : ''}
     ${p.nachricht?.text ? `<div class="nachricht"><span style="font-size:20px">💬</span><div><b>Nachricht vom Stakeholder${p.nachricht.von ? ` · ${esc(p.nachricht.von.name)}` : ''}</b><p>${esc(p.nachricht.text)}</p></div></div>` : ''}
     ${hindernisseHTML(p)}
+    ${projektLeiste(p)}
     ${sprintLeiste(p)}
     <div class="filterzeile"><label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="nur-aktuell" ${zustand.nurAktuell ? 'checked' : ''}> nur Aufgaben aus Sprint ${nr} (plus Backlog)</label>
       ${darf ? '<span class="leise klein-text nur-breit">· Karten ziehen, um den Status zu ändern</span>' : ''}</div>
@@ -610,33 +612,55 @@ async function aufgabeDialog(p, aufgabe, startStatus = 'backlog') {
 }
 
 /* ---------------------------------------------------------------- Sprints planen (tabellarisch, wie in der Base44-Fassung) */
+const zeitraumText = z => z ? sprintZeitraum(z) : '';
+/* Termine: Projektzeitraum (Lehrkraft), Sprints. Mit einer Liste von Projekten plant die Lehrkraft für mehrere Gruppen gleichzeitig. */
 function sprintPlaner(projekt) {
-  const p = projekt;
-  const zeilen = (p.sprints?.length ? p.sprints : [{ nr: 1, start: (() => { const d = new Date(); d.setMinutes(0, 0, 0); return d.toISOString(); })(), ende: null }]).map(s => {
+  const ps = (Array.isArray(projekt) ? projekt : [projekt]).map(x => P.projekt(x.id) || x);
+  const p = ps[0], steuern = ps.every(x => P.darfSteuern(x));
+  const nurLesen = !steuern && (p.termineFest || !P.darfBearbeiten(p));
+  const zr = { start: p.zeitraum?.start || '', ende: p.zeitraum?.ende || '' };
+  const zeilen = (p.sprints?.length ? p.sprints : [{ nr: 1, start: zr.start || (() => { const d = new Date(); d.setMinutes(0, 0, 0); return d.toISOString(); })(), ende: null }]).map(s => {
     const ms = s.ende ? new Date(s.ende) - new Date(s.start) : 7 * TAG;
     const stunden = ms < TAG;
     return { start: s.start, dauer: stunden ? Math.round(ms / STD) : Math.round(ms / TAG), einheit: stunden ? 'std' : 'tage' };
   });
   const endeVon = z => z.start && z.dauer ? new Date(new Date(z.start).getTime() + z.dauer * (z.einheit === 'std' ? STD : TAG)).toISOString() : '';
+  const dis = nurLesen ? 'disabled' : '';
   const zeichne = el => {
     $('#sp-zeilen', el).innerHTML = zeilen.map((z, i) => {
-      const nr = i + 1, ende = endeVon(z);
-      return `<tr class="${nr === (p.sprintAktuell || 1) ? 'aktuell' : ''}"><td class="nr">S${nr}</td>
-        <td><input type="datetime-local" data-i="${i}" data-f="start" value="${lokalInput(z.start)}" aria-label="Beginn Sprint ${nr}"></td>
-        <td><div class="dauer"><input type="number" min="1" data-i="${i}" data-f="dauer" value="${z.dauer}" aria-label="Dauer Sprint ${nr}">
-          <select data-i="${i}" data-f="einheit" aria-label="Einheit"><option value="std" ${z.einheit === 'std' ? 'selected' : ''}>Std.</option><option value="tage" ${z.einheit === 'tage' ? 'selected' : ''}>Tage</option></select></div></td>
-        <td class="ende">${ende ? (z.einheit === 'std' ? `${fmt.kurz(ende)} ${fmt.zeit(ende)}` : fmt.datum(ende)) : '–'}</td>
-        <td><button class="knopf geist klein" data-loesch="${i}" ${zeilen.length === 1 ? 'disabled' : ''} aria-label="Sprint ${nr} entfernen">🗑</button></td></tr>`;
+      const nr = i + 1, ende = endeVon(z), drueber = zr.ende && ende && new Date(ende) > new Date(zr.ende);
+      return `<tr class="${nr === (p.sprintAktuell || 1) && ps.length === 1 ? 'aktuell' : ''}"><td class="nr">S${nr}</td>
+        <td><input type="datetime-local" data-i="${i}" data-f="start" value="${lokalInput(z.start)}" aria-label="Beginn Sprint ${nr}" ${dis}></td>
+        <td><div class="dauer"><input type="number" min="1" data-i="${i}" data-f="dauer" value="${z.dauer}" aria-label="Dauer Sprint ${nr}" ${dis}>
+          <select data-i="${i}" data-f="einheit" aria-label="Einheit" ${dis}><option value="std" ${z.einheit === 'std' ? 'selected' : ''}>Std.</option><option value="tage" ${z.einheit === 'tage' ? 'selected' : ''}>Tage</option></select></div></td>
+        <td class="ende" ${drueber ? 'style="color:var(--rot)" title="endet nach dem Projektende"' : ''}>${ende ? (z.einheit === 'std' ? `${fmt.kurz(ende)} ${fmt.zeit(ende)}` : fmt.datum(ende)) : '–'}${drueber ? ' ⚠️' : ''}</td>
+        <td>${nurLesen ? '' : `<button class="knopf geist klein" data-loesch="${i}" ${zeilen.length === 1 ? 'disabled' : ''} aria-label="Sprint ${nr} entfernen">🗑</button>`}</td></tr>`;
     }).join('');
   };
   const { el, zu } = dialog({
-    titel: 'Sprints planen', breit: true,
-    inhalt: `<p class="leise klein-text" style="margin:0 0 10px">Pro Sprint Beginn und Dauer eintragen – das Ende wird berechnet. Mit „＋“ plant ihr den nächsten Sprint direkt im Anschluss. Der markierte Sprint läuft gerade.</p>
+    titel: ps.length > 1 ? `Termine für ${ps.length} Projekte` : 'Termine und Sprints', breit: true,
+    inhalt: `${ps.length > 1 ? `<p class="klein-text" style="margin:0 0 10px">Gilt für: <b>${ps.map(x => esc(x.name)).join(', ')}</b>. Sprintziele und Rollen der Gruppen bleiben erhalten.</p>` : ''}
+      <div class="unterkopf">Projektzeitraum</div>
+      ${steuern ? `<div class="feld-reihe"><label class="feld">Projektstart<input type="datetime-local" id="sp-pstart" value="${lokalInput(zr.start)}"></label>
+        <label class="feld">Projektende / Abgabe<input type="datetime-local" id="sp-pende" value="${lokalInput(zr.ende)}"></label></div>
+        <label class="knopf-reihe klein-text" style="margin:-4px 0 6px"><input type="checkbox" id="sp-fest" ${ps.some(x => x.termineFest) ? 'checked' : ''}> Nur Lehrkräfte dürfen Projektzeitraum und Sprinttermine ändern</label>`
+      : `<p class="klein-text" style="margin:0 0 6px">${zr.start ? `${zeitraumText(zr)}${p.zeitraum?.von ? ` <span class="leise">· festgelegt von ${esc(p.zeitraum.von.name)}</span>` : ''}` : '<span class="leise">Noch nicht festgelegt – das macht die betreuende Lehrkraft.</span>'}</p>`}
+      <div class="unterkopf" style="margin-top:12px">Sprints</div>
+      ${nurLesen ? `<p class="leise klein-text" style="margin:0 0 10px">🔒 Die Termine legt die Lehrkraft fest.</p>` : `<p class="leise klein-text" style="margin:0 0 10px">Pro Sprint Beginn und Dauer – das Ende wird berechnet. Mit „＋“ kommt der nächste Sprint direkt im Anschluss.</p>`}
       <table class="sprinttabelle"><thead><tr><th>#</th><th>Beginn</th><th>Dauer</th><th>Ende</th><th></th></tr></thead><tbody id="sp-zeilen"></tbody></table>
-      <button class="knopf geist klein" id="sp-plus" style="margin-top:8px">＋ Sprint hinzufügen</button>`,
-    fuss: '<div class="rechts"><button class="knopf geist" data-zu>Abbrechen</button><button class="knopf primaer" id="sp-speichern">Sprints speichern</button></div>',
+      ${nurLesen ? '' : `<div class="knopf-reihe" style="margin-top:8px;justify-content:space-between"><button class="knopf geist klein" id="sp-plus">＋ Sprint hinzufügen</button>
+        <span class="knopf-reihe klein-text" id="sp-auf-reihe" ${zr.start && zr.ende ? '' : 'hidden'}>Projektzeitraum in <input type="number" id="sp-anzahl" min="1" max="20" value="${Math.max(1, zeilen.length)}" style="width:60px"> Sprints <button class="knopf klein" id="sp-aufteilen">gleichmäßig aufteilen</button></span></div>`}`,
+    fuss: nurLesen ? '<div class="rechts"><button class="knopf primaer" data-zu>Schließen</button></div>' : `<div class="rechts"><button class="knopf geist" data-zu>Abbrechen</button><button class="knopf primaer" id="sp-speichern">Speichern${ps.length > 1 ? ` (${ps.length} Projekte)` : ''}</button></div>`,
     beimOeffnen: zeichne,
   });
+  if (nurLesen) return;
+  const zeitraumLesen = () => {
+    if (!steuern) return;
+    zr.start = ausInput($('#sp-pstart', el).value); zr.ende = ausInput($('#sp-pende', el).value);
+    $('#sp-auf-reihe', el).hidden = !(zr.start && zr.ende);
+  };
+  $('#sp-pstart', el)?.addEventListener('change', () => { zeitraumLesen(); if (zr.start && zeilen.length === 1 && !p.sprints?.length) zeilen[0].start = zr.start; zeichne(el); });
+  $('#sp-pende', el)?.addEventListener('change', () => { zeitraumLesen(); zeichne(el); });
   $('#sp-zeilen', el).addEventListener('change', e => {
     const i = e.target.dataset.i, f = e.target.dataset.f; if (i == null) return;
     zeilen[i][f] = f === 'start' ? ausInput(e.target.value) : f === 'dauer' ? Math.max(1, +e.target.value || 1) : e.target.value;
@@ -648,13 +672,65 @@ function sprintPlaner(projekt) {
     zeilen.push({ start: letzte ? endeVon(letzte) || letzte.start : new Date().toISOString(), dauer: letzte?.dauer || 7, einheit: letzte?.einheit || 'tage' });
     zeichne(el);
   });
-  $('#sp-speichern', el).addEventListener('click', async () => {
-    if (zeilen.some(z => !z.start)) { toast('Bitte bei jedem Sprint einen Beginn eintragen.'); return; }
-    const neu = kopie(P.projekt(p.id));
-    const alt = neu.sprints || [];
-    neu.sprints = zeilen.map((z, i) => ({ ...(alt.find(s => s.nr === i + 1) || {}), nr: i + 1, start: z.start, ende: endeVon(z) }));
-    try { await P.speichereProjekt(neu); zu(); toast('Sprints gespeichert'); route(); } catch (e) { fehlerMelden(e); }
+  $('#sp-aufteilen', el)?.addEventListener('click', () => {
+    zeitraumLesen();
+    const n = Math.max(1, Math.min(20, +$('#sp-anzahl', el).value || 1));
+    const gesamt = new Date(zr.ende) - new Date(zr.start);
+    if (!(gesamt > 0)) { toast('Das Projektende muss nach dem Start liegen.'); return; }
+    const einheit = gesamt / n >= TAG ? 'tage' : 'std', schritt = einheit === 'tage' ? TAG : STD;
+    const einheiten = Math.max(n, Math.floor(gesamt / schritt)), basis = Math.floor(einheiten / n), rest = einheiten - basis * n;
+    zeilen.length = 0;
+    let t = new Date(zr.start).getTime();
+    for (let i = 0; i < n; i++) { const dauer = basis + (i < rest ? 1 : 0); zeilen.push({ start: new Date(t).toISOString(), dauer, einheit }); t += dauer * schritt; }
+    zeichne(el);
   });
+  $('#sp-speichern', el).addEventListener('click', async () => {
+    zeitraumLesen();
+    if (zeilen.some(z => !z.start)) { toast('Bitte bei jedem Sprint einen Beginn eintragen.'); return; }
+    if (steuern && zr.start && zr.ende && new Date(zr.ende) <= new Date(zr.start)) { toast('Das Projektende muss nach dem Start liegen.'); return; }
+    $('#sp-speichern', el).disabled = true;
+    try {
+      for (const q of ps) {
+        const neu = kopie(P.projekt(q.id));
+        const alt = neu.sprints || [];
+        neu.sprints = zeilen.map((z, i) => ({ ...(alt.find(s => s.nr === i + 1) || {}), nr: i + 1, start: z.start, ende: endeVon(z) }));
+        let geaendert = false;
+        if (steuern) {
+          const vorher = JSON.stringify(neu.zeitraum ? [neu.zeitraum.start, neu.zeitraum.ende] : null);
+          neu.zeitraum = zr.start || zr.ende ? { start: zr.start || null, ende: zr.ende || null, von: { id: P.nutzer.id, name: P.nutzer.name } } : null;
+          geaendert = vorher !== JSON.stringify(neu.zeitraum ? [neu.zeitraum.start, neu.zeitraum.ende] : null);
+          neu.termineFest = $('#sp-fest', el).checked;
+        }
+        await P.speichereProjekt(neu);
+        P.ereignis(q.id, neu.zeitraum && geaendert ? `hat den Projektzeitraum festgelegt: ${zeitraumText(neu.zeitraum)}` : 'hat die Sprinttermine geändert');
+        if (steuern && !P.istMitglied(q)) P.benachrichtige(q.id, q.mitglieder || [], 'nachricht', neu.zeitraum?.ende ? `Termine festgelegt: ${neu.sprints.length} Sprints, Abgabe ${fmt.datum(neu.zeitraum.ende)}` : `Die Sprinttermine wurden geändert (${neu.sprints.length} Sprints)`);
+      }
+      zu(); toast(ps.length > 1 ? `Termine für ${ps.length} Projekte gespeichert` : 'Termine gespeichert'); route();
+    } catch (e) { fehlerMelden(e); $('#sp-speichern', el).disabled = false; }
+  });
+}
+/* Lehrkraft: Projekte auswählen, dann gemeinsam terminieren */
+function termineMehrere(projekte) {
+  const auswahl = new Set(projekte.filter(p => P.istBetreuung(p)).map(p => p.id));
+  const { el, zu } = dialog({
+    titel: 'Termine für mehrere Projekte',
+    inhalt: `<p class="leise klein-text" style="margin:0 0 10px">Für Unterrichtsprojekte, die im selben Zeitraum laufen: Projektstart, Abgabe und Sprints einmal festlegen und für alle ausgewählten Gruppen übernehmen.</p>
+      <div class="personen" style="max-height:320px">${projekte.map(p => `<label><input type="checkbox" data-id="${esc(p.id)}" ${auswahl.has(p.id) ? 'checked' : ''}><span style="flex:1">${esc(p.name)}</span><span class="leise klein-text">${p.zeitraum ? zeitraumText(p.zeitraum) : 'kein Zeitraum'}</span></label>`).join('')}</div>`,
+    fuss: '<div class="rechts"><button class="knopf geist" data-zu>Abbrechen</button><button class="knopf primaer" id="tm-ok">Weiter</button></div>',
+  });
+  el.addEventListener('change', e => { const id = e.target.dataset.id; if (id) e.target.checked ? auswahl.add(id) : auswahl.delete(id); });
+  $('#tm-ok', el).addEventListener('click', () => { const l = projekte.filter(p => auswahl.has(p.id)); if (!l.length) { toast('Bitte mindestens ein Projekt auswählen.'); return; } zu(); setTimeout(() => sprintPlaner(l), 50); });
+}
+/* Zeitleiste des Projekts mit Sprints und Restzeit bis zur Abgabe */
+function projektLeiste(p) {
+  const z = p.zeitraum; if (!z?.start || !z?.ende) return '';
+  const a = new Date(z.start).getTime(), b = new Date(z.ende).getTime(), jetzt = Date.now(), spanne = Math.max(1, b - a);
+  const pos = t => Math.max(0, Math.min(100, (t - a) / spanne * 100));
+  const status = jetzt < a ? `beginnt in ${restText(a - jetzt)}` : jetzt > b ? `<b style="color:var(--rot)">Abgabe war vor ${restText(jetzt - b)}</b>` : `noch <b>${restText(b - jetzt)}</b> bis zur Abgabe`;
+  return `<div class="projektleiste ${jetzt > b ? 'vorbei' : ''}"><div class="pl-kopf"><span>📅 <b>Projekt</b> ${zeitraumText(z)}</span><span>${status}</span></div>
+    <div class="pl-spur">${(p.sprints || []).map(s => { const x = pos(new Date(s.start)), w = pos(new Date(s.ende)) - x; const art = s.nr < (p.sprintAktuell || 1) ? 'fertig' : s.nr === (p.sprintAktuell || 1) ? 'jetzt' : '';
+      return w > 0 ? `<span class="pl-sprint ${art}" style="left:${x}%;width:${w}%" title="Sprint ${s.nr}: ${esc(sprintZeitraum(s))}">S${s.nr}</span>` : ''; }).join('')}
+      ${jetzt >= a && jetzt <= b ? `<span class="pl-heute" style="left:${pos(jetzt)}%" title="heute"></span>` : ''}</div></div>`;
 }
 
 /* ---------------------------------------------------------------- Erinnern über den Teams-Chat (statt E-Mail) */
@@ -703,7 +779,8 @@ function sprintPlanning(projekt) {
     titel: `Sprint Planning – Sprint ${nr}`, breit: true,
     inhalt: `
       ${retro?.besser ? `<p class="hinweis" style="margin:0 0 12px">Aus der letzten Retro: <b>${esc(retro.besser)}</b></p>` : ''}
-      ${sp ? `<p class="leise klein-text" style="margin:0 0 10px">Zeitraum: ${sprintZeitraum(sp)} <a href="#" id="pl-zeit">ändern</a></p>`
+      ${sp ? `<p class="leise klein-text" style="margin:0 0 10px">Zeitraum: ${sprintZeitraum(sp)} ${p.termineFest && !P.darfSteuern(p) ? '🔒' : '<a href="#" id="pl-zeit">ändern</a>'}</p>`
+        : p.termineFest && !P.darfSteuern(p) ? `<p class="hinweis" style="margin:0 0 12px">🔒 Für Sprint ${nr} hat die Lehrkraft noch keinen Termin eingetragen. Ihr könnt Ziel, Rollen und Aufgaben schon festlegen – gestartet wird, sobald der Termin steht.</p>`
         : `<div class="feld-reihe"><label class="feld">Beginn<input type="datetime-local" id="pl-start" value="${lokalInput(beginn)}"></label>
           <label class="feld">Dauer<span class="dauer" style="display:flex;gap:6px"><input type="number" id="pl-dauer" min="1" value="7" style="width:80px"><select id="pl-einheit"><option value="tage">Tage</option><option value="std">Stunden</option></select></span></label></div>`}
       <label class="feld">🎯 Sprintziel <small>Was soll am Ende dieses Sprints fertig sein? Ein Satz, den alle verstehen.</small>
@@ -726,6 +803,7 @@ function sprintPlanning(projekt) {
   $('#pl-ok', el).addEventListener('click', async () => {
     const ziel = $('#pl-ziel', el).value.trim();
     if (!ziel) { $('#pl-ziel', el).focus(); toast('Bitte ein Sprintziel formulieren.'); return; }
+    if (!sp && p.termineFest && !P.darfSteuern(p)) { toast('Den Termin für diesen Sprint legt die Lehrkraft fest.'); return; }
     if (!sp) {
       const start = ausInput($('#pl-start', el).value); if (!start) { toast('Bitte einen Beginn eintragen.'); return; }
       const dauer = Math.max(1, +$('#pl-dauer', el).value || 1), einheit = $('#pl-einheit', el).value;
@@ -992,6 +1070,7 @@ function seiteLehrkraft() {
         <button role="radio" data-lk="meine" aria-checked="${zustand.lkNurMeine}">Von mir betreut (${betreut.length})</button>
         <button role="radio" data-lk="alle" aria-checked="${!zustand.lkNurMeine}">Alle im Team (${alle.length})</button></div>` : ''}
       <input class="eingabe" id="lk-suche" placeholder="Projekt, Kürzel oder Name …" value="${esc(zustand.lkSuche)}">
+      <button class="knopf" id="lk-termine" title="Projektzeitraum und Sprints für mehrere Gruppen festlegen">📅 Termine festlegen</button>
       <div class="segment" role="radiogroup" aria-label="Darstellung" style="margin-left:auto">
         <button role="radio" data-lkansicht="ampel" aria-checked="${zustand.lkAnsicht === 'ampel'}">🚦 Ampel</button>
         <button role="radio" data-lkansicht="details" aria-checked="${zustand.lkAnsicht === 'details'}">Details</button></div></div>
@@ -999,6 +1078,7 @@ function seiteLehrkraft() {
       : zustand.lkAnsicht === 'ampel' ? ampelTabelle(gezeigt) : gezeigt.map(lkProjekt).join('')}`;
   $$('[data-lk]').forEach(b => b.addEventListener('click', () => { zustand.lkNurMeine = b.dataset.lk === 'meine'; seiteLehrkraft(); }));
   $$('[data-lkansicht]').forEach(b => b.addEventListener('click', () => { zustand.lkAnsicht = b.dataset.lkansicht; seiteLehrkraft(); }));
+  $('#lk-termine').addEventListener('click', () => { const l = (team ? alle : gezeigt).filter(p => P.darfSteuern(p)); if (!l.length) { toast('Du betreust noch kein Projekt.'); return; } termineMehrere(l); });
   $('#lk-suche').addEventListener('input', e => { zustand.lkSuche = e.target.value; const pos = e.target.selectionStart; seiteLehrkraft(); const f = $('#lk-suche'); f.focus(); f.setSelectionRange(pos, pos); });
   $('#app').onclick = e => {
     const b = e.target.closest('[data-akt]'); if (b) {
@@ -1077,6 +1157,9 @@ function ampel(p) {
   if (ruhe > 7) rot.push(`seit ${Math.floor(ruhe)} Tagen keine Aktivität`);
   else if (ruhe > 3) gelb.push(`seit ${Math.floor(ruhe)} Tagen keine Aktivität`);
   if (!sp) gelb.push('Sprint nicht geplant'); else if (!sp.ziel) gelb.push('kein Sprintziel');
+  const abgabe = p.zeitraum?.ende && new Date(p.zeitraum.ende).getTime(), offenGesamt = P.aufgaben(p.id).filter(a => a.status !== 'erledigt').length;
+  if (abgabe && jetzt > abgabe && offenGesamt) rot.push(`Abgabe vorbei, ${offenGesamt} Aufgaben offen`);
+  else if (abgabe && abgabe - jetzt < 3 * TAG && abgabe > jetzt && offenGesamt) gelb.push(`Abgabe in ${restText(abgabe - jetzt)}, ${offenGesamt} offen`);
   if (review) gelb.push(`${review} wartet auf Abnahme`);
   if (sp && jetzt < new Date(sp.ende)) {
     const zeit = (jetzt - new Date(sp.start)) / (new Date(sp.ende) - new Date(sp.start));
@@ -1094,7 +1177,7 @@ function ampelTabelle(projekte) {
     <td><span class="ampel ${a.farbe}" title="${a.farbe === 'gruen' ? 'läuft' : esc(a.gruende.join(' · '))}"></span></td>
     <td><a href="#/p/${encodeURIComponent(p.id)}" class="ampel-name">${esc(p.name)}</a>${p.kuerzel ? ` <span class="pille mono rand">${esc(p.kuerzel)}</span>` : ''}
       <div class="leise klein-text">${(p.mitglieder || []).map(m => esc(m.name.split(' ')[0])).join(', ')}${P.ansicht === 'persoenlich' ? ` · ${esc(P.ort(p._ort)?.name || '')}` : ''}</div></td>
-    <td><b>${p.sprintAktuell || 1}</b>${a.sp ? `<div class="leise klein-text">${Date.now() > new Date(a.sp.ende) ? 'vorbei' : 'noch ' + restText(new Date(a.sp.ende) - Date.now())}</div>` : '<div class="leise klein-text">ungeplant</div>'}
+    <td><b>${p.sprintAktuell || 1}</b>${p.sprints?.length ? `<span class="leise"> / ${p.sprints.length}</span>` : ''}${p.zeitraum?.ende ? `<div class="klein-text">📅 Abgabe ${fmt.kurz(p.zeitraum.ende)}</div>` : ''}${a.sp ? `<div class="leise klein-text">${Date.now() > new Date(a.sp.ende) ? 'vorbei' : 'noch ' + restText(new Date(a.sp.ende) - Date.now())}</div>` : '<div class="leise klein-text">ungeplant</div>'}
       ${a.sp?.ziel ? `<div class="klein-text ampel-ziel" title="${esc(a.sp.ziel)}">🎯 ${esc(a.sp.ziel)}</div>` : ''}</td>
     <td style="min-width:130px"><div class="balken gruen"><span style="width:${a.imSprint ? a.fertig / a.imSprint * 100 : 0}%"></span></div><div class="leise klein-text">${a.fertig} von ${a.imSprint} erledigt</div></td>
     <td class="klein-text">${a.gruende.map(g => `<div>${esc(g)}</div>`).join('') || '<span class="leise">–</span>'}</td>
@@ -1157,7 +1240,7 @@ function berichtInhalt(p) {
   const pkt = l => l.reduce((x, a) => x + (+a.punkte || 0), 0);
   const sprints = [...new Set([...(p.sprints || []).map(s => s.nr), ...aufg.map(a => a.sprint).filter(Boolean)])].sort((x, y) => x - y);
   return `<h1>${esc(p.name)}${p.kuerzel ? ` <span class="pille mono rand">${esc(p.kuerzel)}</span>` : ''}</h1>
-    <p class="leise">${esc(P.ort(p._ort)?.name || '')} · Stand ${fmt.wann(new Date().toISOString())} · Team: ${(p.mitglieder || []).map(m => esc(m.name)).join(', ')}${p.betreuung ? ` · Betreuung: ${esc(p.betreuung.name)}` : ''}</p>
+    <p class="leise">${esc(P.ort(p._ort)?.name || '')}${p.zeitraum?.start ? ` · Projektzeitraum ${zeitraumText(p.zeitraum)}` : ''} · Stand ${fmt.wann(new Date().toISOString())} · Team: ${(p.mitglieder || []).map(m => esc(m.name)).join(', ')}${p.betreuung ? ` · Betreuung: ${esc(p.betreuung.name)}` : ''}</p>
     ${p.userStory ? `<h2>User Story</h2><p style="white-space:pre-wrap">${esc(p.userStory)}</p>` : ''}
     ${p.dod?.length ? `<h2>Definition of Done</h2><ul>${p.dod.map(d => `<li>${esc(d)}</li>`).join('')}</ul>` : ''}
     <h2>Sprints</h2><table class="tabelle"><thead><tr><th>Sprint</th><th>Zeitraum</th><th>Sprintziel</th><th>PO / SM</th><th>erledigt</th></tr></thead><tbody>

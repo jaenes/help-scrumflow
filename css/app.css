@@ -362,3 +362,12 @@ canvas.konfetti { position: fixed; inset: 0; pointer-events: none; z-index: 950;
 .tabelle.konflikt td { font-size: 13.5px; }
 .tabelle.konflikt td:nth-child(2) { background: var(--pink-weich); }
 .knopf.gefahr:not(.geist):not(:disabled) { background: var(--rot); border-color: var(--rot); color: #fff; }
+
+/* ---------------------------------------------------------------- Projektzeitraum */
+.projektleiste { background: var(--flaeche); border-radius: 12px; box-shadow: var(--schatten); padding: 10px 14px 12px; margin-bottom: 12px; font-size: 13.5px; }
+.projektleiste .pl-kopf { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.pl-spur { position: relative; height: 22px; background: color-mix(in srgb, var(--text) 6%, var(--flaeche)); border-radius: 6px; }
+.pl-sprint { position: absolute; top: 2px; bottom: 2px; border-radius: 4px; background: color-mix(in srgb, var(--violett) 22%, var(--flaeche)); color: var(--text-2); font-size: 11px; display: grid; place-items: center; overflow: hidden; border-right: 2px solid var(--flaeche); }
+.pl-sprint.fertig { background: color-mix(in srgb, var(--s-erledigt) 30%, var(--flaeche)); }
+.pl-sprint.jetzt { background: var(--violett); color: #fff; font-weight: 600; }
+.pl-heute { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--pink); border-radius: 1px; }

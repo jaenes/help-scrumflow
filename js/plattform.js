@@ -157,6 +157,7 @@ function demoBeispiel() {
       mitglieder: [L.mia, L.leon, L.aylin].map(person), betreuung: person(L.berger), sprintAktuell: 2,
       sprints: [{ nr: 1, start: t(-9), ende: t(-2), ziel: 'Design steht und die Startseite ist online.', po: person(L.mia), sm: person(L.leon) },
         { nr: 2, start: t(-2), ende: t(5), ziel: 'Kund:innen können das Sortiment ansehen und bestellen.', po: person(L.mia), sm: person(L.aylin) }, { nr: 3, start: t(5), ende: t(12) }],
+      zeitraum: { start: t(-9), ende: t(12), von: person(L.berger) }, termineFest: true,
       dod: DOD_VORSCHLAG.slice(),
       retros: [{ sprint: 1, gut: 'Wir haben uns schnell auf ein Design geeinigt.', schwierig: 'Die Bilder der Produkte haben gefehlt.', besser: 'Früher bei der Schülerfirma nachfragen, was wir brauchen.', datum: t(-2), von: person(L.leon) }],
       nachricht: { text: 'Die Schülerfirma wünscht sich zusätzlich eine Seite mit Öffnungszeiten. Bitte ins Product Backlog aufnehmen.', von: person(L.berger), datum: t(-1) },

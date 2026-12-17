@@ -87,6 +87,7 @@ Bei Änderungen am Manifest `teams.version` erhöhen und das neue ZIP über die 
 1. Im Klassenteam im Kanal oben auf **＋ → ScrumFlow**, Namen der Registerkarte wählen, speichern.
 2. Beim ersten Öffnen legt ScrumFlow die vier Listen in der SharePoint-Seite des Teams an. Am besten öffnet das eine Teambesitzerin oder ein Teambesitzer zuerst.
 3. Die Schüler:innen legen ihre Projekte an, wählen ihr Projektteam und die betreuende Lehrkraft (aus den Teambesitzer:innen).
+   **Termine:** In der Lehrkraft-Ansicht über **📅 Termine festlegen** Projektstart, Abgabe und Sprints für mehrere Gruppen auf einmal festlegen („gleichmäßig aufteilen“ verteilt den Zeitraum auf n Sprints). Mit „Nur Lehrkräfte dürfen … ändern“ sind die Termine für die Schüler:innen gesperrt. Im Board zeigt eine Zeitleiste die Sprints und die Restzeit bis zur Abgabe; die Ampel warnt drei Tage vor der Abgabe.
 4. Lehrkräfte sehen unter **Lehrkraft-Ansicht** die **Ampel**: alle Projekte (oder nur die selbst betreuten) mit Sprintstand, offenen Hindernissen, wartenden Abnahmen und letzter Aktivität – Problemfälle oben. Dazu Nachrichten als Stakeholder, Retros, Verlauf je Projekt und Bericht (PDF/CSV).
    Ampel rot: Sprint abgelaufen und nicht abgeschlossen, offenes Hindernis oder über 7 Tage keine Aktivität. Gelb: kein Sprint/Sprintziel, Abnahme wartet, 3–7 Tage ruhig oder mehr als die halbe Sprintzeit um und unter 25 % erledigt.
 5. In der persönlichen App sehen Lehrkräfte alle betreuten Projekte aus allen Klassenteams.
