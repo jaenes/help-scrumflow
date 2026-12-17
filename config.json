@@ -1,15 +1,17 @@
 {
-  "_hinweis": "Solange clientId leer ist, läuft ScrumFlow im Demo-Modus (Beispielklasse, Speicherung nur im Browser). Ausfüllen nach TEAMS-EINRICHTUNG.md. admins: E-Mail-Adressen der Scrum-Admins. benachrichtigungen erst auf true setzen, wenn TeamsActivity.Send freigegeben ist.",
+  "_hinweis": "ScrumFlow läuft im Microsoft-365-Modus (Mandant BBS II). Demo weiterhin mit ?demo=1. admins: Objekt-IDs (oder Anmeldenamen) der Scrum-Admins. Einrichtung: TEAMS-EINRICHTUNG.md.",
   "appUrl": "https://jaenes.github.io/help-scrumflow/",
-  "tenantId": "",
-  "clientId": "",
+  "tenantId": "709f1147-c4e4-44c6-873b-7ff10cc91a75",
+  "clientId": "f672b7eb-e17c-4831-9572-1a96f60f974b",
   "gruppen": {
     "lehrkraefte": ""
   },
-  "admins": [],
-  "benachrichtigungen": false,
+  "admins": [
+    "bdc3561c-4eb4-4862-bb49-06b930551a24"
+  ],
+  "benachrichtigungen": true,
   "teams": {
-    "appId": "",
+    "appId": "3abf3a60-66c2-4f7d-829a-e15310581b77",
     "version": "1.0.0",
     "entwickler": "HeLP-Team",
     "kurzname": "ScrumFlow",
