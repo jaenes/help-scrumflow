@@ -21,7 +21,7 @@ Persönliche App (linke Leiste) = „Meine Projekte“ aus allen Klassenteams
 
 Es gibt keinen eigenen Server und keine zentrale Liste: Jedes Klassenteam hat seine eigenen Listen. Wer das Team verlässt, verliert den Zugriff. Wird das Team archiviert oder gelöscht, gilt das auch für die Projekte.
 
-**Was Weg A bedeutet:** Alle Mitglieder eines Teams haben in dessen SharePoint Bearbeitungsrechte. ScrumFlow zeigt Bearbeiten nur Projektmitgliedern, der Betreuung und den Teambesitzer:innen. Technisch könnte ein Teammitglied die Listen in SharePoint aber direkt ändern. Für echte Trennung zwischen Gruppen: pro Gruppe einen **privaten Kanal** anlegen und ScrumFlow dort als Registerkarte hinzufügen – dann liegen die Daten in der eigenen SharePoint-Seite des privaten Kanals (noch zu testen, siehe unten).
+**Was Weg A bedeutet:** Alle Mitglieder eines Teams haben in dessen SharePoint Bearbeitungsrechte. ScrumFlow zeigt Bearbeiten nur Projektmitgliedern, der Betreuung und den Teambesitzer:innen. Technisch könnte ein Teammitglied die Listen in SharePoint aber direkt ändern. Für echte Trennung zwischen Gruppen: pro Gruppe einen **privaten Kanal** anlegen und ScrumFlow dort als Registerkarte hinzufügen – dann liegen die Daten in der eigenen SharePoint-Seite des privaten Kanals (siehe „Private Projekte“ unten).
 
 ---
 
