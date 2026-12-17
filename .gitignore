@@ -1,0 +1,4 @@
+.DS_Store
+.claude/
+teams/*.zip
+__pycache__/

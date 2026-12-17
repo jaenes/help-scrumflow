@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HeLP ScrumFlow</title>
+<meta name="description" content="Scrum-Projekte im Klassenteam: Product Backlog, Kanban-Board, Sprints und Retrospektiven">
+<link rel="icon" href="assets/baum-gross.png">
+<script>document.write('<link rel="stylesheet" href="css/app.css?t=' + Date.now() + '">')</script>
+<noscript><link rel="stylesheet" href="css/app.css"></noscript>
+</head>
+<body>
+<header class="kopf">
+  <div class="kopf-innen">
+    <a class="marke" href="#/" aria-label="Zu den Projekten">
+      <img src="assets/logo.svg" alt="HeLP – Empower Students" class="marke-logo">
+      <span class="marke-text">Scrum<b>Flow</b></span>
+    </a>
+    <nav class="kopf-nav" id="kopf-nav" aria-label="Bereiche"></nav>
+    <div class="kopf-rechts" id="kopf-rechts"></div>
+  </div>
+</header>
+
+<main id="app" class="app" tabindex="-1"></main>
+
+<footer class="fuss" id="fuss"></footer>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+  /* Programmdateien immer frisch laden – GitHub Pages erlaubt Browsern sonst 10 Minuten Zwischenspeicher */
+  ['js/plattform.js', 'js/app.js'].forEach(src => {
+    const s = document.createElement('script'); s.src = src + '?t=' + Date.now(); s.async = false; document.body.appendChild(s);
+  });
+</script>
+</body>
+</html>

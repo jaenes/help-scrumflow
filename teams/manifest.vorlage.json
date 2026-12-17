@@ -1,0 +1,59 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/teams/v1.25/MicrosoftTeams.schema.json",
+  "manifestVersion": "1.25",
+  "version": "{{version}}",
+  "id": "{{appId}}",
+  "developer": {
+    "name": "{{entwickler}}",
+    "websiteUrl": "{{appUrl}}",
+    "privacyUrl": "{{appUrl}}datenschutz.html",
+    "termsOfUseUrl": "{{appUrl}}datenschutz.html"
+  },
+  "name": {
+    "short": "{{kurzname}}",
+    "full": "{{langname}}"
+  },
+  "description": {
+    "short": "Scrum im Klassenteam: Backlog, Board, Sprints, Poker, Retros",
+    "full": "Mit HeLP ScrumFlow arbeiten Schülerteams nach Scrum: User Story und Product Backlog anlegen, Sprints planen, Aufgaben auf dem Kanban-Board bearbeiten, im Sprint Review Ergebnisse zeigen und in der Retrospektive reflektieren. Lehrkräfte sehen in der Lehrkraft-Ansicht jederzeit den Stand aller Projekte ihres Klassenteams. Alle Daten liegen im SharePoint des Klassenteams."
+  },
+  "icons": {
+    "color": "color.png",
+    "outline": "outline.png"
+  },
+  "accentColor": "#5B5BD6",
+  "staticTabs": [
+    {
+      "entityId": "scrumflow",
+      "name": "Meine Projekte",
+      "contentUrl": "{{appUrl}}?teams=1#/",
+      "websiteUrl": "{{appUrl}}",
+      "scopes": ["personal"]
+    }
+  ],
+  "configurableTabs": [
+    {
+      "configurationUrl": "{{appUrl}}?teams=1#/konfig",
+      "canUpdateConfiguration": true,
+      "scopes": ["team"],
+      "context": ["channelTab"]
+    }
+  ],
+  "supportsChannelFeatures": "tier1",
+  "permissions": ["identity"],
+  "webApplicationInfo": {
+    "id": "{{clientId}}"
+  },
+  "activities": {
+    "activityTypes": [
+      { "type": "abnahme", "description": "Eine Aufgabe wartet auf deine Abnahme", "templateText": "{text}" },
+      { "type": "rueckmeldung", "description": "Eine Aufgabe wurde abgenommen oder zurückgegeben", "templateText": "{text}" },
+      { "type": "hindernis", "description": "Ein Team meldet ein Hindernis im Stand-up", "templateText": "{text}" },
+      { "type": "nachricht", "description": "Neue Nachricht der Lehrkraft an das Projektteam", "templateText": "{text}" },
+      { "type": "zugewiesen", "description": "Dir wurde eine Aufgabe zugewiesen", "templateText": "{text}" },
+      { "type": "kommentar", "description": "Neuer Kommentar zu einer Aufgabe", "templateText": "{text}" },
+      { "type": "sprint", "description": "Ein Projektteam hat einen Sprint abgeschlossen", "templateText": "{text}" }
+    ]
+  },
+  "validDomains": ["{{domain}}"]
+}
